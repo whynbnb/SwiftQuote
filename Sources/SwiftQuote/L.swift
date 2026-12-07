@@ -36,30 +36,36 @@ struct L {
     // MARK: 输入面板
     var inputPlaceholder: String { t("输入内容，回车确认", "Type and press Return") }
 
-    // MARK: 设置窗口 Tab
+    // MARK: 设置导航
+    var appSettings: String { t("应用设置", "App Settings") }
     var tabGeneral: String { t("通用", "General") }
-    var tabBlocks: String { t("菜单栏块", "Blocks") }
-    var tabText: String { t("文字", "Text") }
+    var tabBlocks: String { t("菜单栏块", "Menu Bar Blocks") }
+    var tabStyle: String { t("样式", "Style") }
     var tabColors: String  { t("颜色", "Colors") }
     var tabHistory: String { t("历史记录", "History") }
 
     // MARK: 菜单栏块
-    var block: String       { t("块", "Block") }
     var addBlock: String    { t("添加块", "Add Block") }
     var deleteBlock: String { t("删除块", "Delete Block") }
     var newBlockText: String { t("新块", "New") }
-    var blocksHint: String {
-        t("每个块在菜单栏独立显示，文字、样式、颜色、轮播和历史互不影响。",
-          "Each block is an independent menu bar item with its own text, style, colors, rotation, and history.")
+    var blockActions: String { t("块操作", "Block Actions") }
+    var blockSection: String { t("块设置分类", "Block Settings Category") }
+    func blockTitle(_ number: Int) -> String { t("菜单栏块 \(number)", "Menu Bar Block \(number)") }
+    var deleteBlockConfirmTitle: String { t("删除菜单栏块？", "Delete Menu Bar Block?") }
+    func deleteBlockConfirmMessage(_ name: String) -> String {
+        t("「\(name)」及其设置、轮播和历史将被删除。", "“\(name)” and its settings, rotation items, and history will be deleted.")
     }
     var blocksPositionHint: String {
-        t("按住 ⌘ 拖动菜单栏块可调整位置，位置会随块保存。",
-          "⌘-drag a menu bar block to reorder it; its position is saved with the block.")
+        t("在菜单栏按住 ⌘ 拖动即可调整位置。", "Hold ⌘ and drag in the menu bar to move this block.")
     }
 
-    // MARK: 通用设置
+    // MARK: 块的内容和样式
     var groupText: String   { t("文字", "Text") }
+    var displayMode: String { t("显示内容", "Display") }
     var content: String     { t("内容", "Content") }
+    var groupAffixes: String { t("前缀与后缀", "Prefix & Suffix") }
+    var groupInteraction: String { t("点击行为", "Click Behavior") }
+    var groupTypography: String { t("排版", "Typography") }
     var prefix: String      { t("前缀", "Prefix") }
     var suffix: String      { t("后缀", "Suffix") }
     var fontFamily: String  { t("字体", "Font") }
@@ -70,8 +76,8 @@ struct L {
     var maxWidth: String    { t("最大宽度", "Max Width") }
 
     // MARK: 动态日期时间
-    var groupDateTime: String { t("动态日期时间", "Dynamic Date & Time") }
-    var dynamicDateTime: String { t("启用动态日期时间", "Enable Dynamic Date & Time") }
+    var groupDateTime: String { t("日期与时间", "Date & Time") }
+    var commonDateFormats: String { t("常用格式", "Common Formats") }
     var dateFormat: String { t("格式", "Format") }
     var dateLanguage: String { t("日期语言", "Date Language") }
     var dateFormatPlaceholder: String { "MM-dd[EEE]HH:mm" }
@@ -81,28 +87,27 @@ struct L {
     }
     var dateScreenshotPreset: String { t("截图格式 ", "Screenshot Format ") }
     var preview: String { t("预览", "Preview") }
-    var dateContentIgnoredHint: String {
-        t("日期时间模式下，菜单栏显示格式结果；内容文字不参与显示，前缀和后缀仍然生效。",
-          "In date/time mode the menu bar shows the formatted result; the content text is hidden, while prefix and suffix still apply.")
-    }
+    var noPreview: String { t("没有显示内容", "Nothing to display") }
     var calendarOnLeftClick: String { t("左键打开系统日历", "Left-click Opens Calendar") }
     var calendarClickHint: String {
         t("开启后：左键点击该块打开系统日历，右键打开应用菜单；关闭后恢复左键菜单、右键编辑。",
           "When on: left-click opens Calendar and right-click opens the app menu. When off: left-click opens the menu and right-click edits.")
     }
     var rotationDisabledByDate: String {
-        t("动态日期时间开启时轮播不生效，可先关闭日期时间。",
-          "Rotation is disabled while dynamic date/time is on. Turn it off to use rotation.")
+        t("日期与时间模式下轮播暂停。在「内容」切回「文字」即可继续。",
+          "Rotation is paused in Date & Time mode. Choose Text in Content to use it again.")
     }
     var dateHistoryHint: String {
-        t("日期时间模式下历史不能应用；关闭日期时间后继续使用原有历史。",
-          "History cannot be applied while date/time mode is on; the existing history is kept for when you turn it off.")
+        t("在「内容」切回「文字」后即可应用历史记录。", "Choose Text in Content to apply history entries.")
     }
+    var generalSettingsHint: String { t("设置 SwiftQuote 的外观、界面语言和启动方式。",
+                                       "Choose how SwiftQuote looks and starts.") }
     var groupAppearance: String { t("主题", "Appearance") }
+    var groupAppearanceAndLanguage: String { t("外观与语言", "Appearance & Language") }
     var appearanceSystem: String { t("跟随系统", "System") }
     var appearanceLight: String  { t("浅色", "Light") }
     var appearanceDark: String   { t("深色", "Dark") }
-    var groupLanguage: String { t("语言", "Language") }
+    var interfaceLanguage: String { t("界面语言", "Interface Language") }
     var languageSystem: String  { t("跟随系统", "System") }
     var groupStartup: String  { t("启动", "Startup") }
     var launchAtLogin: String { t("开机自启", "Launch at Login") }
@@ -138,6 +143,10 @@ struct L {
     var backupHint: String {
         t("JSON 备份包含所有菜单栏块及外观/语言设置；开机自启在可用时会随备份恢复。导入会替换当前全部设置。",
           "JSON backups include all menu bar blocks plus appearance/language. Launch at Login is restored when available. Import replaces all current settings.")
+    }
+    var resetHint: String {
+        t("将清除所有块和应用偏好设置。系统的开机自启状态会保留。",
+          "Clears all blocks and app preferences. The system Launch at Login setting is kept.")
     }
     var exportDoneTitle: String { t("已导出设置", "Settings Exported") }
     func exportDoneMessage(_ filename: String) -> String {
@@ -184,14 +193,17 @@ struct L {
     }
     let repositoryURL = "https://github.com/whynbnb/SwiftQuote"
     var groupPresets: String { t("预设", "Presets") }
+    var choosePreset: String { t("选择预设", "Choose a Preset") }
     var apply: String       { t("应用", "Apply") }
 
     // MARK: 颜色设置
-    var add: String         { t("添加", "Add") }
-    var adaptiveColors: String { t("自适应菜单栏（浅色/深色两套颜色）", "Adapt to menu bar (light/dark palettes)") }
-    var lightBarColors: String { t("浅色菜单栏（用深色文字）", "Light Menu Bar (dark text)") }
-    var darkBarColors: String  { t("深色菜单栏（用浅色文字）", "Dark Menu Bar (light text)") }
-    var resetColors: String { t("恢复默认", "Reset to Default") }
+    var addColor: String { t("添加颜色", "Add Color") }
+    var deleteColor: String { t("移除颜色", "Remove Color") }
+    var adaptiveColors: String { t("根据菜单栏深浅切换配色", "Match Menu Bar Appearance") }
+    var editPalette: String { t("编辑配色", "Edit Palette") }
+    var lightBarColors: String { t("浅色菜单栏", "Light Menu Bar") }
+    var darkBarColors: String  { t("深色菜单栏", "Dark Menu Bar") }
+    var resetColors: String { t("恢复默认颜色", "Reset Colors") }
     var colorsHint: String {
         t("颜色依次循环应用到每个字符；拖动可排序。对比度按黑/白菜单栏背景估算。",
           "Colors cycle through characters; drag to reorder. Contrast is estimated against black/white menu bar backgrounds.")
@@ -213,6 +225,11 @@ struct L {
     var clearAll: String  { t("清空全部", "Clear All") }
     var noHistory: String { t("暂无历史记录", "No history yet") }
     var current: String   { t("当前", "Current") }
+    var savedText: String { t("保留的文字", "Saved Text") }
+    var clearHistoryConfirmTitle: String { t("清空历史记录？", "Clear History?") }
+    var clearHistoryConfirmMessage: String {
+        t("将删除此块的所有历史记录，包括收藏。", "This removes all history for this block, including pinned entries.")
+    }
     var deleteHistoryItem: String { t("删除该记录", "Delete") }
     var historyLimit: String { t("保留条数", "History Limit") }
     var searchHistory: String { t("搜索历史", "Search History") }
@@ -234,10 +251,12 @@ struct L {
     var rotationRandom: String { t("随机", "Random") }
     var rotationAddCurrent: String { t("添加当前", "Add Current") }
     var rotationAddItem: String { t("添加条目", "Add Item") }
+    var rotationItemsTitle: String { t("轮播条目", "Rotation Items") }
+    var deleteRotationItem: String { t("移除条目", "Remove Item") }
+    var dragToReorder: String { t("拖动可排序", "Drag to reorder") }
     var rotationItemPlaceholder: String { t("文字", "Text") }
     var rotationEmpty: String {
-        t("暂无条目，添加两条以上即可开始轮播",
-          "No items yet. Add at least two to start rotating.")
+        t("暂无轮播条目", "No rotation items yet")
     }
     var rotationNeedsTwo: String {
         t("至少需要 2 条非空文字才会开始轮播",

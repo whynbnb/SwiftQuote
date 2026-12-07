@@ -117,21 +117,8 @@ final class StatusBarController: NSObject, ObservableObject {
         if block.menuBarIsDark != isDark {
             block.menuBarIsDark = isDark
         }
-        let str = NSMutableAttributedString()
-        let colors = block.effectiveNSColors
-        let full = block.displayText
-        let font = block.font
-        for (i, ch) in full.enumerated() {
-            let color = colors.isEmpty ? .white : colors[i % colors.count]
-            var attributes: [NSAttributedString.Key: Any] = [
-                .font: font,
-                .foregroundColor: color,
-            ]
-            if block.tracking != 0 {
-                attributes[.kern] = NSNumber(value: block.tracking)
-            }
-            str.append(NSAttributedString(string: String(ch), attributes: attributes))
-        }
+        let str = block.attributedDisplayText()
+        let full = str.string
         // 紧凑布局：长度 = 文字实际宽度（cell 内部零补白；剩余间距是系统项间距）。
         // 同时保证一个最小宽度：内容全部清空时仍保留可点击区域，不会把入口弄丢。
         let textWidth = ceil(str.size().width)
@@ -226,8 +213,9 @@ final class StatusBarController: NSObject, ObservableObject {
         input.representedObject = block.id
         menu.addItem(input)
 
-        let settingsItem = NSMenuItem(title: s.menuSettings, action: #selector(onSettings), keyEquivalent: "")
+        let settingsItem = NSMenuItem(title: s.menuSettings, action: #selector(onSettings(_:)), keyEquivalent: "")
         settingsItem.target = self
+        settingsItem.representedObject = block.id
         menu.addItem(settingsItem)
 
         if !block.dateEnabled {
@@ -288,8 +276,6 @@ final class StatusBarController: NSObject, ObservableObject {
         quit.target = self
         menu.addItem(quit)
 
-        // 打开设置时默认选中刚才点击的块
-        settings.selectedBlockID = block.id
         item.menu = menu
         button.performClick(nil)   // 由系统弹出，定位最精确
         item.menu = nil
@@ -384,8 +370,9 @@ final class StatusBarController: NSObject, ObservableObject {
         aboutWindowController?.window?.orderFrontRegardless()
     }
 
-    @objc private func onSettings() {
-        showSettings()
+    @objc private func onSettings(_ sender: NSMenuItem) {
+        guard let block = block(id: sender.representedObject as? UUID) else { return }
+        showSettings(for: block)
     }
 
     @objc private func onQuit() {
@@ -442,13 +429,13 @@ final class StatusBarController: NSObject, ObservableObject {
         inputPanel?.appearance = appearance
     }
 
-    private func showSettings() {
+    private func showSettings(for block: BlockSettings) {
         if settingsWindowController == nil {
             settingsWindowController = SettingsWindowController()
         }
+        settingsWindowController?.selectBlock(block.id)
         settingsWindowController?.window?.appearance = settings.appAppearance
         settingsWindowController?.showWindow(nil)
-        settingsWindowController?.window?.center()
         NSApp.activate(ignoringOtherApps: true)
         // orderFrontRegardless 保证窗口提到最前（普通 accessory 应用 showWindow 可能落在其他窗口下）
         settingsWindowController?.window?.makeKeyAndOrderFront(nil)

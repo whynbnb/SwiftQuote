@@ -608,6 +608,22 @@ final class BlockSettings: ObservableObject, Identifiable {
 
     var displayText: String { displayText(at: Date()) }
 
+    func attributedDisplayText(at date: Date = .now, darkMenuBar: Bool? = nil) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        let entries = adaptiveColors
+            ? ((darkMenuBar ?? menuBarIsDark) ? darkBarColorEntries : lightBarColorEntries)
+            : colorEntries
+        let colors = entries.compactMap { NSColor(hex: $0.hex) }
+        let font = self.font
+        for (index, character) in displayText(at: date).enumerated() {
+            let color = colors.isEmpty ? .white : colors[index % colors.count]
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+            if tracking != 0 { attributes[.kern] = NSNumber(value: tracking) }
+            result.append(NSAttributedString(string: String(character), attributes: attributes))
+        }
+        return result
+    }
+
     /// 用于设置页块列表/菜单标题的简短标签。
     func label(_ isChinese: Bool) -> String {
         if dateEnabled {
@@ -649,16 +665,6 @@ final class BlockSettings: ObservableObject, Identifiable {
     }
 
     var font: NSFont { resolvedFont(size: fontSize) }
-
-    /// 当前实际生效的颜色（自适应开启时按菜单栏深浅选一套）
-    var effectiveColorEntries: [ColorEntry] {
-        guard adaptiveColors else { return colorEntries }
-        return menuBarIsDark ? darkBarColorEntries : lightBarColorEntries
-    }
-
-    var effectiveNSColors: [NSColor] {
-        effectiveColorEntries.compactMap { NSColor(hex: $0.hex) }
-    }
 
     /// 恢复默认颜色（当前模式下正在编辑的那套/两套）
     func resetColorsToDefault() {
