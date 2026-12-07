@@ -7,7 +7,7 @@ private struct HistoryMenuPayload {
 }
 
 @MainActor
-final class StatusBarController: NSObject, ObservableObject {
+final class StatusBarController: NSObject, ObservableObject, NSViewToolTipOwner {
     static let shared = StatusBarController()
 
     /// 每个块对应一个菜单栏状态项。
@@ -15,6 +15,7 @@ final class StatusBarController: NSObject, ObservableObject {
     private var statusBlockIdentities: [UUID: ObjectIdentifier] = [:]
     private var appearanceObservations: [UUID: (block: ObjectIdentifier, observation: NSKeyValueObservation)] = [:]
     private var lastAccessibility: [UUID: (text: String, help: String)] = [:]
+    private var dateToolTips: [UUID: (tag: NSView.ToolTipTag, bounds: NSRect)] = [:]
 
     private var inputPanel: InputPanel?
     private var settingsWindowController: SettingsWindowController?
@@ -50,6 +51,9 @@ final class StatusBarController: NSObject, ObservableObject {
             appearanceObservations[id]?.observation.invalidate()
             appearanceObservations[id] = nil
             if let item = statusItems[id] {
+                if let toolTip = dateToolTips.removeValue(forKey: id) {
+                    item.button?.removeToolTip(toolTip.tag)
+                }
                 NSStatusBar.system.removeStatusItem(item)
             }
             statusItems[id] = nil
@@ -126,7 +130,7 @@ final class StatusBarController: NSObject, ObservableObject {
     private func refreshTitle(_ block: BlockSettings) {
         guard let item = statusItems[block.id], let button = item.button else { return }
         // 刷新前同步菜单栏当前深浅状态（开关切换时确保用对颜色）。
-        // 先判等再写，避免 @Published 在每次标题刷新时都触发设置页重绘。
+        // 先判等再写，避免每次标题刷新都触发设置页重绘。
         let isDark = Self.isDarkAppearance(button.effectiveAppearance)
         if block.menuBarIsDark != isDark {
             block.menuBarIsDark = isDark
@@ -136,9 +140,6 @@ final class StatusBarController: NSObject, ObservableObject {
         // 内容为空时用提示文案兜底，方便用户悬停/读屏时知道这里可以点。
         let help = accessibilityHelp(for: block)
         let last = lastAccessibility[block.id]
-        if last?.text != full || (full.isEmpty && last?.help != help) {
-            button.toolTip = full.isEmpty ? help : full
-        }
         if last?.text != full { button.setAccessibilityLabel(full.isEmpty ? "SwiftQuote" : full) }
         if last?.help != help { button.setAccessibilityHelp(help) }
         lastAccessibility[block.id] = (full, help)
@@ -149,6 +150,41 @@ final class StatusBarController: NSObject, ObservableObject {
         // 按实际宽度紧凑排列；空内容也保留菜单入口。
         let width = max(min(ceil(str.size().width), block.maxWidth), Self.minimumStatusItemWidth)
         if item.length != width { item.length = width }
+        updateToolTip(for: block, on: button, width: width, text: full.isEmpty ? help : full)
+    }
+
+    private func updateToolTip(for block: BlockSettings, on button: NSStatusBarButton, width: CGFloat, text: String) {
+        let registered = dateToolTips[block.id]
+        if block.dateEnabled {
+            // 状态项改宽时，按钮可能还没完成布局；先登记实际菜单栏宽度。
+            var bounds = button.bounds
+            bounds.size.width = width
+            guard registered?.bounds != bounds else { return }
+            if let registered {
+                button.removeToolTip(registered.tag)
+            } else {
+                button.toolTip = nil
+            }
+            let tag = button.addToolTip(bounds, owner: self, userData: nil)
+            dateToolTips[block.id] = (tag, bounds)
+        } else {
+            if let registered {
+                button.removeToolTip(registered.tag)
+                dateToolTips[block.id] = nil
+            }
+            if button.toolTip != text { button.toolTip = text }
+        }
+    }
+
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
+              userData: UnsafeMutableRawPointer?) -> String {
+        guard let button = view as? NSStatusBarButton, let block = block(for: button), block.dateEnabled else {
+            return ""
+        }
+        // 只在系统显示悬浮提示时取当前时间，不增加时钟唤醒。
+        let format = Date.FormatStyle(date: .complete, time: .standard, locale: block.dateLanguage.locale,
+                                      calendar: .current, timeZone: .current)
+        return Date.now.formatted(format)
     }
 
     private func block(for button: NSStatusBarButton) -> BlockSettings? {
