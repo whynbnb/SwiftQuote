@@ -33,11 +33,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)   // 纯菜单栏应用，不显示 Dock 图标
         StatusBarController.shared.setup()
         RotationController.shared.start()
-        DateTextController.shared.start()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         // 退出前补记设置页可能仍在编辑中的正文（endTextEditing 幂等）
         AppSettings.shared.endTextEditing()
+        AppSettings.shared.flushPendingSave()
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Observation
 import ServiceManagement
 
 /// 一个颜色条目：稳定 id（用于 SwiftUI 列表身份）+ 颜色 hex
@@ -253,55 +254,60 @@ extension BlockSnapshot {
 
 /// 单个菜单栏块：文字、样式、颜色、轮播与历史都相互独立。
 @MainActor
-final class BlockSettings: ObservableObject, Identifiable {
+@Observable
+final class BlockSettings: Identifiable {
     enum Change {
         case display    // 需要刷新菜单栏标题
         case rotation   // 需要重排轮播定时器
         case date       // 动态日期时间开关变化（启停时钟定时器）
+        case dateFormat // 日期格式或语言变化，可能改变刷新频率
         case persist    // 只需落盘（例如历史列表变化）
     }
 
     let id: UUID
     let autosaveName: String
 
-    var onChange: ((Change) -> Void)?
+    @ObservationIgnored var onChange: ((Change) -> Void)?
 
-    @Published var text: String {
+    var text: String {
         didSet {
+            guard oldValue != text else { return }
             // 当前值永远不出现在历史列表里；收藏项保留在底层（当前值时由 displayHistory 隐藏）。
             // 实时编辑（suppressHistory）也要执行这一步，只是不把被替换掉的旧值新增进历史。
-            history.removeAll { !$0.isPinned && $0.text == text }
+            if history.contains(where: { !$0.isPinned && $0.text == text }) {
+                history.removeAll { !$0.isPinned && $0.text == text }
+            }
             if !suppressHistory {
                 // 被替换掉的旧值进入历史（“切换”语义），同时保存当时的前缀/后缀
-                if trackHistory, !oldValue.isEmpty, oldValue != text {
+                if trackHistory, !oldValue.isEmpty {
                     addHistoryEntry(text: oldValue, prefix: prefix, suffix: suffix)
                 }
             }
             onChange?(.display)
         }
     }
-    @Published var prefix: String { didSet { onChange?(.display) } }
-    @Published var suffix: String { didSet { onChange?(.display) } }
-    @Published var trackHistory: Bool { didSet { onChange?(.persist) } }
-    @Published var maxWidth: Double { didSet { onChange?(.display) } }
-    @Published var fontSize: Double { didSet { onChange?(.display) } }
+    var prefix: String { didSet { onChange?(.display) } }
+    var suffix: String { didSet { onChange?(.display) } }
+    var trackHistory: Bool { didSet { onChange?(.persist) } }
+    var maxWidth: Double { didSet { onChange?(.display) } }
+    var fontSize: Double { didSet { onChange?(.display) } }
     /// 字重（9 档）；旧版本 bold 布尔值会迁移到这里。
-    @Published var fontWeight: FontWeight { didSet { onChange?(.display) } }
+    var fontWeight: FontWeight { didSet { onChange?(.display) } }
     /// 字距（points），应用到菜单栏和预览。
-    @Published var tracking: Double { didSet { onChange?(.display) } }
+    var tracking: Double { didSet { onChange?(.display) } }
     /// 自定义字体族；nil = 系统默认
-    @Published var fontFamily: String? { didSet { onChange?(.display) } }
+    var fontFamily: String? { didSet { onChange?(.display) } }
     /// 每个字符一个颜色，不足时循环使用
-    @Published var colorEntries: [ColorEntry] { didSet { onChange?(.display) } }
+    var colorEntries: [ColorEntry] { didSet { onChange?(.display) } }
     /// 自适应菜单栏：开启后按菜单栏深浅自动切换两套颜色
-    @Published var adaptiveColors: Bool { didSet { onChange?(.display) } }
+    var adaptiveColors: Bool { didSet { onChange?(.display) } }
     /// 浅色菜单栏（深色壁纸）下使用的颜色
-    @Published var lightBarColorEntries: [ColorEntry] { didSet { onChange?(.display) } }
+    var lightBarColorEntries: [ColorEntry] { didSet { onChange?(.display) } }
     /// 深色菜单栏（浅色壁纸）下使用的颜色
-    @Published var darkBarColorEntries: [ColorEntry] { didSet { onChange?(.display) } }
-    @Published var history: [HistoryEntry] { didSet { onChange?(.persist) } }
+    var darkBarColorEntries: [ColorEntry] { didSet { onChange?(.display) } }
+    var history: [HistoryEntry] { didSet { onChange?(.persist) } }
     /// 历史保留条数（只统计非收藏记录）；收藏项不会被自动清理。
-    @Published var historyLimit: Int {
+    var historyLimit: Int {
         didSet {
             let clamped = min(max(historyLimit, 1), 100)
             if clamped != historyLimit {
@@ -316,35 +322,44 @@ final class BlockSettings: ObservableObject, Identifiable {
     // MARK: - 动态日期时间
 
     /// 开启后菜单栏显示按 `datePattern` 格式化的当前日期/时间。
-    @Published var dateEnabled: Bool {
+    var dateEnabled: Bool {
         didSet {
-            rebuildDateFormatter()
+            guard oldValue != dateEnabled else { return }
+            if !dateEnabled {
+                invalidateDateFormatter()
+                currentDateText = nil
+            }
             onChange?(.date)
         }
     }
     /// Unicode TR35 日期格式，例如 MM-dd[EEE]HH:mm；空值使用默认格式。
-    @Published var datePattern: String {
+    var datePattern: String {
         didSet {
-            rebuildDateFormatter()
-            onChange?(.display)
+            guard oldValue != datePattern else { return }
+            invalidateDateFormatter()
+            onChange?(.dateFormat)
         }
     }
     /// 日期语言，可独立于界面语言。
-    @Published var dateLanguage: DateLanguage {
+    var dateLanguage: DateLanguage {
         didSet {
-            rebuildDateFormatter()
-            onChange?(.display)
+            guard oldValue != dateLanguage else { return }
+            invalidateDateFormatter()
+            onChange?(.dateFormat)
         }
     }
     /// 左键点击该块时打开系统日历（右键改为打开应用菜单，保证菜单入口仍在）。
-    @Published var calendarOnLeftClick: Bool { didSet { onChange?(.display) } }
+    var calendarOnLeftClick: Bool { didSet { onChange?(.display) } }
 
-    /// DateFormatter 的创建成本较高，按块缓存；pattern 变化时重建。
-    private var dateFormatter: DateFormatter?
+    /// 日期块持有正在使用的格式化器，格式或语言变化时重新查找。
+    @ObservationIgnored private var dateFormatter: DateFormatter?
+    /// 相同语言、格式的块可共享格式化器，日期块关闭后不会由此缓存继续持有。
+    private static let sharedDateFormatters = NSMapTable<NSString, DateFormatter>.strongToWeakObjects()
+    private var currentDateText: String?
 
     // MARK: - 轮播
 
-    @Published var rotationEnabled: Bool {
+    var rotationEnabled: Bool {
         didSet {
             if rotationPaused {
                 rotationPaused = false   // 切换启用状态时清除暂停
@@ -352,23 +367,23 @@ final class BlockSettings: ObservableObject, Identifiable {
             onChange?(.rotation)
         }
     }
-    @Published var rotationPaused: Bool { didSet { onChange?(.rotation) } }
-    @Published var rotationInterval: RotationInterval { didSet { onChange?(.rotation) } }
-    @Published var rotationOrder: RotationOrder { didSet { onChange?(.rotation) } }
-    @Published var rotationItems: [RotationItem] { didSet { onChange?(.rotation) } }
+    var rotationPaused: Bool { didSet { onChange?(.rotation) } }
+    var rotationInterval: RotationInterval { didSet { onChange?(.rotation) } }
+    var rotationOrder: RotationOrder { didSet { onChange?(.rotation) } }
+    var rotationItems: [RotationItem] { didSet { onChange?(.rotation) } }
 
     /// 当前块所在的菜单栏是否为深色（每个状态项可能在不同显示器上）。
     /// 仅影响自适应配色与标题刷新，不落盘。
-    @Published var menuBarIsDark = false
+    var menuBarIsDark = false
 
     /// 设置页输入框实时编辑时置位：更新当前文字但不写历史，避免逐字污染历史。
-    private var suppressHistory = false
+    @ObservationIgnored private var suppressHistory = false
 
     /// 设置页「内容」输入框开始编辑时记录基线（连同时的前后缀）。
-    private var textEditBaseline: HistoryEntry?
+    @ObservationIgnored private var textEditBaseline: HistoryEntry?
 
     /// 设置页正文输入框是否正在编辑：轮播定时器据此跳过，避免打断输入。
-    private(set) var isEditingText = false
+    @ObservationIgnored private(set) var isEditingText = false
 
     init(snapshot: BlockSnapshot) {
         id = snapshot.id
@@ -407,16 +422,18 @@ final class BlockSettings: ObservableObject, Identifiable {
         historyLimit = min(max(snapshot.historyLimit, 1), 100)
         // 历史：过滤空值/当前值（收藏项除外），同文字去重（收藏优先）
         var cleanedHistory: [HistoryEntry] = []
+        var historyIndexes: [String: Int] = [:]
         var seenHistoryIDs = Set<UUID>()
         for var entry in snapshot.history where !entry.text.isEmpty {
             if seenHistoryIDs.contains(entry.id) { entry.id = UUID() }
             seenHistoryIDs.insert(entry.id)
             if entry.text == snapshot.text && !entry.isPinned { continue }
-            if let index = cleanedHistory.firstIndex(where: { $0.text == entry.text }) {
+            if let index = historyIndexes[entry.text] {
                 if entry.isPinned && !cleanedHistory[index].isPinned {
                     cleanedHistory[index] = entry
                 }
             } else {
+                historyIndexes[entry.text] = cleanedHistory.count
                 cleanedHistory.append(entry)
             }
         }
@@ -491,7 +508,16 @@ final class BlockSettings: ObservableObject, Identifiable {
     }
 
     /// 用于展示的历史列表：始终排除当前值（收藏项也会暂时隐藏）。
-    var displayHistory: [HistoryEntry] { history.filter { $0.text != text } }
+    var displayHistory: [HistoryEntry] { visibleHistory(limit: nil) }
+
+    func recentHistory(limit: Int) -> [HistoryEntry] { visibleHistory(limit: limit) }
+
+    private func visibleHistory(limit: Int?) -> [HistoryEntry] {
+        let current = text
+        let entries = history.lazy.filter { $0.text != current }
+        if let limit { return Array(entries.prefix(limit)) }
+        return Array(entries)
+    }
 
     /// 删除某一条历史。
     func removeHistory(_ entry: HistoryEntry) {
@@ -577,50 +603,67 @@ final class BlockSettings: ObservableObject, Identifiable {
 
     // MARK: - 显示
 
-    /// 日期语言独立于应用界面语言；跟随系统时使用系统偏好语言，
-    /// 避免打包 App 的 Locale.current 因缺少中文本地化变成 en_CN。
-    private var effectiveDateLocale: Locale {
-        dateLanguage.locale
-    }
-
     /// 按 DateFormatter（Unicode TR35）格式化当前时间。
     func dateText(at date: Date) -> String {
-        let locale = effectiveDateLocale
-        let formatter: DateFormatter
-        if let cached = dateFormatter,
-           cached.locale == locale,
-           cached.timeZone == TimeZone.current,
-           cached.calendar == Calendar.current {
-            formatter = cached
-        } else {
-            // 语言/时区可能在运行中变化；直接重建，避免 Locale 变更重置 dateFormat。
-            rebuildDateFormatter()
-            formatter = dateFormatter ?? DateFormatter()
+        if let dateFormatter { return dateFormatter.string(from: date) }
+        let pattern = datePattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? BlockSnapshot.defaultDatePattern : datePattern
+        let locale = dateLanguage.locale
+        let key = "\(locale.identifier):\(pattern)" as NSString
+        if let formatter = Self.sharedDateFormatters.object(forKey: key) {
+            dateFormatter = formatter
+            return formatter.string(from: date)
         }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = .current
+        formatter.timeZone = .current
+        formatter.dateFormat = pattern
+        // 限制连续编辑格式时留下的键；正在使用的格式化器仍由块持有。
+        if Self.sharedDateFormatters.count >= 64 { Self.clearSharedDateFormatters() }
+        Self.sharedDateFormatters.setObject(formatter, forKey: key)
+        dateFormatter = formatter
         return formatter.string(from: date)
     }
 
-    var dateText: String { dateText(at: Date()) }
+    func invalidateDateFormatter() { dateFormatter = nil }
 
-    func displayText(at date: Date) -> String {
-        prefix + (dateEnabled ? dateText(at: date) : text) + suffix
+    static func clearSharedDateFormatters() { sharedDateFormatters.removeAllObjects() }
+
+    /// 菜单栏和设置预览共用格式化结果；结果没变时不触发视图更新。
+    func updateDateText(at date: Date) -> Bool {
+        let value = dateText(at: date)
+        guard value != currentDateText else { return false }
+        currentDateText = value
+        return true
     }
 
-    var displayText: String { displayText(at: Date()) }
+    var displayText: String {
+        prefix + (dateEnabled ? currentDateText ?? dateText(at: .now) : text) + suffix
+    }
 
-    func attributedDisplayText(at date: Date = .now, darkMenuBar: Bool? = nil) -> NSAttributedString {
-        let result = NSMutableAttributedString()
+    func attributedDisplayText(_ value: String, darkMenuBar: Bool? = nil) -> NSAttributedString {
         let entries = adaptiveColors
             ? ((darkMenuBar ?? menuBarIsDark) ? darkBarColorEntries : lightBarColorEntries)
             : colorEntries
         let colors = entries.compactMap { NSColor(hex: $0.hex) }
-        let font = self.font
-        for (index, character) in displayText(at: date).enumerated() {
-            let color = colors.isEmpty ? .white : colors[index % colors.count]
-            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
-            if tracking != 0 { attributes[.kern] = NSNumber(value: tracking) }
-            result.append(NSAttributedString(string: String(character), attributes: attributes))
+        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: colors.first ?? .white]
+        if tracking != 0 { attributes[.kern] = NSNumber(value: tracking) }
+        guard colors.count > 1 else { return NSAttributedString(string: value, attributes: attributes) }
+
+        let result = NSMutableAttributedString(string: value, attributes: attributes)
+        result.beginEditing()
+        var offset = 0
+        for (index, character) in value.enumerated() {
+            let length = character.utf16.count
+            let colorIndex = index % colors.count
+            if colorIndex != 0 {
+                result.addAttribute(.foregroundColor, value: colors[colorIndex],
+                                    range: NSRange(location: offset, length: length))
+            }
+            offset += length
         }
+        result.endEditing()
         return result
     }
 
@@ -632,16 +675,6 @@ final class BlockSettings: ObservableObject, Identifiable {
         }
         let value = displayText.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? (isChinese ? "空块" : "Empty Block") : value
-    }
-
-    private func rebuildDateFormatter() {
-        let formatter = DateFormatter()
-        formatter.locale = effectiveDateLocale
-        formatter.calendar = .current
-        formatter.timeZone = .current
-        let pattern = datePattern.trimmingCharacters(in: .whitespacesAndNewlines)
-        formatter.dateFormat = pattern.isEmpty ? BlockSnapshot.defaultDatePattern : datePattern
-        dateFormatter = formatter
     }
 
     /// 按当前字体族/字重/字号解析实际字体；字体不可用时回退系统字体。
@@ -731,6 +764,8 @@ final class AppSettings: ObservableObject {
     /// v4: 新增 dateLanguage，可独立于界面语言选择日期语言。
     static let dataVersion = 4
 
+    private var pendingSave: Task<Void, Never>?
+
     /// 恢复默认时需要清理的 UserDefaults 键。
     private static let managedDefaultsKeys = [
         "blocks", "selectedBlockID", "settingsDataVersion",
@@ -771,7 +806,10 @@ final class AppSettings: ObservableObject {
 
     private init() {
         let d = UserDefaults.standard
-        let loaded = Self.loadBlocks(d)
+        let savedBlocks = d.data(forKey: "blocks")
+            .flatMap { try? JSONDecoder().decode([BlockSnapshot].self, from: $0) }
+        let loaded = savedBlocks.flatMap { $0.isEmpty ? nil : Self.sanitize($0) }
+            ?? [Self.legacySnapshot(d)]
         let initialBlocks = loaded.map { BlockSettings(snapshot: $0) }
         blocks = initialBlocks
 
@@ -788,12 +826,19 @@ final class AppSettings: ObservableObject {
             }
         }
 
-        // 首次从旧版本迁移时立即落盘，避免每次启动重新生成块 ID。
-        persistBlocks()
+        // 已是当前版本且身份有效时，首次实际修改再写回；迁移生成的 ID 必须立即保存。
+        let identitiesMatch = savedBlocks?.elementsEqual(loaded) {
+            $0.id == $1.id && $0.autosaveName == $1.autosaveName
+        } ?? false
+        if !identitiesMatch || d.integer(forKey: "settingsDataVersion") != Self.dataVersion {
+            d.set(Self.dataVersion, forKey: "settingsDataVersion")
+            d.set(selectedBlockID.uuidString, forKey: "selectedBlockID")
+            persistBlocks()
+        }
     }
 
     private func blockChanged(_ block: BlockSettings, _ change: BlockSettings.Change) {
-        persistBlocks()
+        scheduleSave()
         switch change {
         case .display:
             onDisplayChange?(block)
@@ -801,9 +846,15 @@ final class AppSettings: ObservableObject {
             onRotationChange?(block)
         case .date:
             // 日期模式切换会同时影响标题、时钟定时器和轮播（日期模式下不轮播）
-            onDisplayChange?(block)
             onDateChange?(block)
+            if !block.dateEnabled || onDateChange == nil { onDisplayChange?(block) }
             onRotationChange?(block)
+        case .dateFormat:
+            if let onDateChange {
+                onDateChange(block)
+            } else {
+                onDisplayChange?(block)
+            }
         case .persist:
             break
         }
@@ -832,21 +883,13 @@ final class AppSettings: ObservableObject {
     func removeBlock(_ block: BlockSettings) {
         guard blocks.count > 1,
               let index = blocks.firstIndex(where: { $0.id == block.id }) else { return }
+        blocks[index].onChange = nil
         blocks.remove(at: index)
         if selectedBlockID == block.id {
             selectedBlockID = blocks[min(index, blocks.count - 1)].id
         }
         persistBlocks()
         onStructureChange?()
-    }
-
-    private static func loadBlocks(_ d: UserDefaults) -> [BlockSnapshot] {
-        if let data = d.data(forKey: "blocks"),
-           let decoded = try? JSONDecoder().decode([BlockSnapshot].self, from: data),
-           !decoded.isEmpty {
-            return sanitize(decoded)
-        }
-        return [legacySnapshot(d)]
     }
 
     /// 兜底损坏/重复数据：ID 与 autosaveName 都必须唯一。
@@ -945,12 +988,29 @@ final class AppSettings: ObservableObject {
             calendarOnLeftClick: false)
     }
 
+    /// 合并打字、拖动滑块以及一次操作内的多个属性变化。持续编辑时也会定期保存。
+    private func scheduleSave() {
+        guard pendingSave == nil else { return }
+        pendingSave = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(250))
+            } catch {
+                return
+            }
+            self?.persistBlocks()
+        }
+    }
+
+    func flushPendingSave() {
+        if pendingSave != nil { persistBlocks() }
+    }
+
     private func persistBlocks() {
+        pendingSave?.cancel()
+        pendingSave = nil
         if let data = try? JSONEncoder().encode(blocks.map(\.snapshot)) {
             UserDefaults.standard.set(data, forKey: "blocks")
         }
-        UserDefaults.standard.set(selectedBlockID.uuidString, forKey: "selectedBlockID")
-        UserDefaults.standard.set(Self.dataVersion, forKey: "settingsDataVersion")
     }
 
     /// 补记所有块可能仍在编辑中的正文（endTextEditing 幂等）。
@@ -1079,6 +1139,7 @@ final class AppSettings: ObservableObject {
                                       schemaVersion: preview.schemaVersion)
         }
 
+        for block in blocks { block.onChange = nil }
         blocks = newBlocks
         if let selected = preview.selectedBlockID,
            newBlocks.contains(where: { $0.id == selected }) {
@@ -1126,12 +1187,14 @@ final class AppSettings: ObservableObject {
             self.blockChanged(block, change)
         }
 
+        for oldBlock in blocks { oldBlock.onChange = nil }
         blocks = [block]
         selectedBlockID = block.id
         appearance = .system
         language = .system
         loginItemError = nil
 
+        defaults.set(Self.dataVersion, forKey: "settingsDataVersion")
         persistBlocks()
         onStructureChange?()
         onAppearanceChange?()
@@ -1163,7 +1226,7 @@ final class AppSettings: ObservableObject {
     var onDisplayChange: ((BlockSettings) -> Void)?
     /// 某个块的轮播配置变化
     var onRotationChange: ((BlockSettings) -> Void)?
-    /// 某个块的动态日期时间开关变化
+    /// 某个块的日期模式、格式或语言变化
     var onDateChange: ((BlockSettings) -> Void)?
     /// 块的增删
     var onStructureChange: (() -> Void)?

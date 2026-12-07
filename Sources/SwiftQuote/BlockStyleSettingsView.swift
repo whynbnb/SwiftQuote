@@ -3,7 +3,7 @@ import SwiftUI
 
 struct BlockStyleSettingsView: View {
     @EnvironmentObject private var settings: AppSettings
-    @ObservedObject var block: BlockSettings
+    @Bindable var block: BlockSettings
     @Binding var editingDarkPalette: Bool
 
     var body: some View {

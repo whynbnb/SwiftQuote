@@ -43,6 +43,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         AppSettings.shared.endTextEditing()
+        AppSettings.shared.flushPendingSave()
         // 退出 delegate 回调后再释放；同一窗口若已经重新打开，就继续保留。
         DispatchQueue.main.async { [weak self] in
             guard let self, self.window?.isVisible != true else { return }

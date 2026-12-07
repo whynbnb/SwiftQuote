@@ -71,8 +71,6 @@ final class InputPanel: NSPanel, NSTextFieldDelegate {
             textField.heightAnchor.constraint(equalToConstant: 20),
         ])
 
-        rebuildHistory()
-
         // 失焦自动隐藏（不提交）
         NotificationCenter.default.addObserver(
             self, selector: #selector(onResignKey),
@@ -97,7 +95,7 @@ final class InputPanel: NSPanel, NSTextFieldDelegate {
 
         let items: [HistoryEntry]
         if let block, !block.dateEnabled, block.trackHistory {
-            items = Array(block.displayHistory.prefix(Self.historyLimit))
+            items = block.recentHistory(limit: Self.historyLimit)
         } else {
             items = []
         }

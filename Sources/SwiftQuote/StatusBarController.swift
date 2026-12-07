@@ -12,9 +12,9 @@ final class StatusBarController: NSObject, ObservableObject {
 
     /// 每个块对应一个菜单栏状态项。
     private var statusItems: [UUID: NSStatusItem] = [:]
-    private var appearanceObservations: [UUID: NSKeyValueObservation] = [:]
-    /// 每个块上一次真正写入的标题/宽度，避免重复赋值导致状态项消失。
-    private var lastRendered: [UUID: (title: NSAttributedString, width: CGFloat)] = [:]
+    private var statusBlockIdentities: [UUID: ObjectIdentifier] = [:]
+    private var appearanceObservations: [UUID: (block: ObjectIdentifier, observation: NSKeyValueObservation)] = [:]
+    private var lastAccessibility: [UUID: (text: String, help: String)] = [:]
 
     private var inputPanel: InputPanel?
     private var settingsWindowController: SettingsWindowController?
@@ -29,34 +29,41 @@ final class StatusBarController: NSObject, ObservableObject {
         // 设置变化时刷新对应菜单栏块（直接回调，比 Combine/UserDefaults 通知可靠）
         settings.onDisplayChange = { [weak self] block in self?.refreshTitle(block) }
         settings.onStructureChange = { [weak self] in
+            DateTextController.shared.schedule()
             self?.syncStatusItems()
             RotationController.shared.scheduleAll()
-            DateTextController.shared.schedule()
         }
         settings.onAppearanceChange = { [weak self] in self?.applyAppearanceToWindows() }
 
+        DateTextController.shared.schedule()
         syncStatusItems()
     }
 
     /// 让状态项与 `settings.blocks` 保持一致（新增/删除块时调用）。
     private func syncStatusItems() {
-        let valid = Set(settings.blocks.map(\.id))
-        let stale = statusItems.keys.filter { !valid.contains($0) }
+        let blocksByID = Dictionary(uniqueKeysWithValues: settings.blocks.map { ($0.id, $0) })
+        let stale = statusItems.keys.filter { id in
+            guard let block = blocksByID[id] else { return true }
+            return statusItems[id]?.autosaveName != block.autosaveName
+        }
         for id in stale {
-            appearanceObservations[id]?.invalidate()
+            appearanceObservations[id]?.observation.invalidate()
             appearanceObservations[id] = nil
             if let item = statusItems[id] {
                 NSStatusBar.system.removeStatusItem(item)
             }
             statusItems[id] = nil
-            lastRendered[id] = nil
+            lastAccessibility[id] = nil
         }
 
         for block in settings.blocks where statusItems[block.id] == nil {
             createStatusItem(for: block)
         }
         for block in settings.blocks {
-            refreshTitle(block)
+            if appearanceObservations[block.id]?.block != ObjectIdentifier(block) {
+                observeAppearance(of: block)
+                refreshTitle(block)
+            }
         }
 
         if !settings.blocks.contains(where: { $0.id == settings.selectedBlockID }),
@@ -69,7 +76,10 @@ final class StatusBarController: NSObject, ObservableObject {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         // 记住用户 Cmd+拖动后的位置，重启后保持在菜单栏同一位置
         item.autosaveName = block.autosaveName
-        guard let button = item.button else { return }
+        guard let button = item.button else {
+            NSStatusBar.system.removeStatusItem(item)
+            return
+        }
         button.action = #selector(onClick(_:))
         button.target = self
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -82,13 +92,18 @@ final class StatusBarController: NSObject, ObservableObject {
         // 参考：exelban/stats#2131（macOS 15.0 上的同一问题）。
         button.image = NSImage()
         button.imagePosition = .imageLeading
+        statusItems[block.id] = item
+    }
 
+    private func observeAppearance(of block: BlockSettings) {
+        guard let button = statusItems[block.id]?.button else { return }
+        appearanceObservations[block.id]?.observation.invalidate()
         // 监听该块菜单栏深浅变化（壁纸/系统外观改变时系统会自动调整）
         let initialDark = Self.isDarkAppearance(button.effectiveAppearance)
         if block.menuBarIsDark != initialDark {
             block.menuBarIsDark = initialDark
         }
-        appearanceObservations[block.id] = button.observe(\.effectiveAppearance, options: [.new]) {
+        let observation = button.observe(\.effectiveAppearance, options: [.new]) {
             [weak self, weak block] button, _ in
             // KVO 回调在主线程触发；Swift 6 下需显式声明主actor隔离
             MainActor.assumeIsolated {
@@ -100,8 +115,7 @@ final class StatusBarController: NSObject, ObservableObject {
                 }
             }
         }
-
-        statusItems[block.id] = item
+        appearanceObservations[block.id] = (ObjectIdentifier(block), observation)
     }
 
     private static func isDarkAppearance(_ appearance: NSAppearance) -> Bool {
@@ -117,31 +131,24 @@ final class StatusBarController: NSObject, ObservableObject {
         if block.menuBarIsDark != isDark {
             block.menuBarIsDark = isDark
         }
-        let str = block.attributedDisplayText()
-        let full = str.string
-        // 紧凑布局：长度 = 文字实际宽度（cell 内部零补白；剩余间距是系统项间距）。
-        // 同时保证一个最小宽度：内容全部清空时仍保留可点击区域，不会把入口弄丢。
-        let textWidth = ceil(str.size().width)
-        let maxWidth = max(CGFloat(block.maxWidth), Self.minimumStatusItemWidth)
-        let width = max(min(textWidth, maxWidth), Self.minimumStatusItemWidth)
+        let full = block.displayText
 
         // 内容为空时用提示文案兜底，方便用户悬停/读屏时知道这里可以点。
-        let accessibleText = full.isEmpty ? "SwiftQuote" : full
         let help = accessibilityHelp(for: block)
-        button.toolTip = full.isEmpty ? help : full
-        button.setAccessibilityLabel(accessibleText)
-        button.setAccessibilityHelp(help)
-
-        // 避免重复写入相同的 attributedTitle：macOS 上反复赋值（尤其是相同值）
-        // 会让状态项整个消失。内容/宽度没变就直接跳过。
-        if let last = lastRendered[block.id],
-           last.title.isEqual(to: str),
-           last.width == width {
-            return
+        let last = lastAccessibility[block.id]
+        if last?.text != full || (full.isEmpty && last?.help != help) {
+            button.toolTip = full.isEmpty ? help : full
         }
-        lastRendered[block.id] = (str, width)
-        button.attributedTitle = str
-        item.length = width
+        if last?.text != full { button.setAccessibilityLabel(full.isEmpty ? "SwiftQuote" : full) }
+        if last?.help != help { button.setAccessibilityHelp(help) }
+        lastAccessibility[block.id] = (full, help)
+
+        // AppKit 已持有标题；只写入实际变化的值，避免重复渲染或状态项消失。
+        let str = block.attributedDisplayText(full)
+        if !button.attributedTitle.isEqual(to: str) { button.attributedTitle = str }
+        // 按实际宽度紧凑排列；空内容也保留菜单入口。
+        let width = max(min(ceil(str.size().width), block.maxWidth), Self.minimumStatusItemWidth)
+        if item.length != width { item.length = width }
     }
 
     private func block(for button: NSStatusBarButton) -> BlockSettings? {
@@ -245,10 +252,12 @@ final class StatusBarController: NSObject, ObservableObject {
         menu.addItem(loginToggle)
 
         // 历史里永远排除当前值（实时编辑后当前值也可能短暂留在底层 history 中）
-        let displayHistory = block.displayHistory
-        if !block.dateEnabled && block.trackHistory && !displayHistory.isEmpty {
-            menu.addItem(.separator())
-            historyHeaderMenu(menu, block: block, items: Array(displayHistory.prefix(5)))
+        if !block.dateEnabled && block.trackHistory {
+            let recent = block.recentHistory(limit: 5)
+            if !recent.isEmpty {
+                menu.addItem(.separator())
+                historyHeaderMenu(menu, block: block, items: recent)
+            }
         }
 
         if !block.dateEnabled && block.rotationEnabled && block.activeRotationItems.count > 1 {

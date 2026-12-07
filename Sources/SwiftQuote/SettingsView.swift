@@ -155,7 +155,7 @@ struct SettingsView: View {
 }
 
 private struct SidebarBlockRow: View {
-    @ObservedObject var block: BlockSettings
+    let block: BlockSettings
     let number: Int
     let strings: L
 

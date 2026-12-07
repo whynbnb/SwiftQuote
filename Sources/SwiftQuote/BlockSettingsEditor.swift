@@ -3,7 +3,7 @@ import SwiftUI
 
 struct BlockSettingsEditor: View {
     @EnvironmentObject private var settings: AppSettings
-    @ObservedObject var block: BlockSettings
+    let block: BlockSettings
     let number: Int
     @ObservedObject var navigation: SettingsNavigation
     let deleteBlock: () -> Void
@@ -34,13 +34,8 @@ struct BlockSettingsEditor: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize()
-                    if block.dateEnabled {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            preview(at: context.date)
-                        }
-                    } else {
-                        preview(at: .now)
-                    }
+                    BlockPreview(block: block, strings: s,
+                                 darkMenuBar: navigation.blockPage == .style ? editingDarkPalette : nil)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 12)
@@ -81,13 +76,20 @@ struct BlockSettingsEditor: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func preview(at date: Date) -> some View {
-        let isDark = navigation.blockPage == .style && block.adaptiveColors
-            ? editingDarkPalette ?? block.menuBarIsDark
-            : block.menuBarIsDark
-        let title = block.attributedDisplayText(at: date, darkMenuBar: isDark)
+}
+
+private struct BlockPreview: View {
+    let block: BlockSettings
+    let strings: L
+    let darkMenuBar: Bool?
+
+    var body: some View {
+        let isDark = (block.adaptiveColors ? darkMenuBar : nil) ?? block.menuBarIsDark
+        let text = block.displayText
+        let title = block.attributedDisplayText(text, darkMenuBar: isDark)
         let width = min(ceil(title.size().width) + 2, block.maxWidth)
-        return Text(AttributedString(title))
+        let description = text.isEmpty ? strings.noPreview : text
+        Text(AttributedString(title))
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(maxWidth: width, alignment: .leading)
@@ -95,19 +97,19 @@ struct BlockSettingsEditor: View {
             .frame(minWidth: 34, minHeight: 25)
             .background(isDark ? Color.black : Color.white, in: RoundedRectangle(cornerRadius: 5))
             .overlay {
-                if title.length == 0 {
+                if text.isEmpty {
                     Text("—")
                         .foregroundStyle(isDark ? Color.white.opacity(0.65) : Color.black.opacity(0.65))
                 }
             }
-            .accessibilityLabel(title.length == 0 ? settings.strings.noPreview : title.string)
-            .help(title.length == 0 ? settings.strings.noPreview : title.string)
+            .accessibilityLabel(description)
+            .help(description)
     }
 }
 
 private struct BlockContentSettingsView: View {
     @EnvironmentObject private var settings: AppSettings
-    @ObservedObject var block: BlockSettings
+    @Bindable var block: BlockSettings
     let navigation: SettingsNavigation
 
     var body: some View {

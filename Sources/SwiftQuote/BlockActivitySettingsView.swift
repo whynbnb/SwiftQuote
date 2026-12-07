@@ -3,7 +3,7 @@ import SwiftUI
 
 struct BlockRotationSettingsView: View {
     @EnvironmentObject private var settings: AppSettings
-    @ObservedObject var block: BlockSettings
+    @Bindable var block: BlockSettings
     @FocusState private var focusedItem: UUID?
 
     var body: some View {
@@ -130,7 +130,7 @@ struct BlockRotationSettingsView: View {
 
 struct BlockHistorySettingsView: View {
     @EnvironmentObject private var settings: AppSettings
-    @ObservedObject var block: BlockSettings
+    @Bindable var block: BlockSettings
     @State private var query = ""
     @State private var confirmsClear = false
 
