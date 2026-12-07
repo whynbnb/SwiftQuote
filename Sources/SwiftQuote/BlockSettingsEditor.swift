@@ -89,21 +89,49 @@ private struct BlockPreview: View {
         let title = block.attributedDisplayText(text, darkMenuBar: isDark)
         let width = min(ceil(title.size().width) + 2, block.maxWidth)
         let description = text.isEmpty ? strings.noPreview : text
-        Text(AttributedString(title))
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .frame(maxWidth: width, alignment: .leading)
-            .padding(.horizontal, 9)
-            .frame(minWidth: 34, minHeight: 25)
-            .background(isDark ? Color.black : Color.white, in: RoundedRectangle(cornerRadius: 5))
-            .overlay {
-                if text.isEmpty {
-                    Text("—")
-                        .foregroundStyle(isDark ? Color.white.opacity(0.65) : Color.black.opacity(0.65))
-                }
+        Group {
+            if title.containsAttachments {
+                MonochromeTitlePreview(title: title)
+                    .frame(maxWidth: width)
+            } else {
+                Text(AttributedString(title))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            .accessibilityLabel(description)
-            .help(description)
+        }
+        .frame(maxWidth: width, alignment: .leading)
+        .padding(.horizontal, 9)
+        .frame(minWidth: 34, minHeight: 25)
+        .background(isDark ? Color.black : Color.white, in: RoundedRectangle(cornerRadius: 5))
+        .overlay {
+            if text.isEmpty {
+                Text("—")
+                    .foregroundStyle(isDark ? Color.white.opacity(0.65) : Color.black.opacity(0.65))
+            }
+        }
+        .accessibilityLabel(description)
+        .help(description)
+    }
+}
+
+/// SwiftUI Text does not display AppKit text attachments.
+private struct MonochromeTitlePreview: NSViewRepresentable {
+    let title: NSAttributedString
+
+    func makeNSView(context: Context) -> NSTextField {
+        let label = NSTextField(labelWithString: "")
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        return label
+    }
+
+    func updateNSView(_ label: NSTextField, context: Context) {
+        if !label.attributedStringValue.isEqual(to: title) { label.attributedStringValue = title }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+        let ideal = nsView.intrinsicContentSize
+        return CGSize(width: min(ideal.width, proposal.width ?? ideal.width), height: ideal.height)
     }
 }
 

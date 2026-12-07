@@ -34,6 +34,11 @@ struct BlockStyleSettingsView: View {
             }
 
             Section {
+                Toggle(s.monochromeEmoji, isOn: $block.monochromeEmoji)
+                    .help(s.monochromeEmojiHint)
+                Text(s.monochromeEmojiHint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Toggle(s.adaptiveColors, isOn: $block.adaptiveColors)
                 if block.adaptiveColors {
                     Picker(s.editPalette, selection: $editingDarkPalette) {

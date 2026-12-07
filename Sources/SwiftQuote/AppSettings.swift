@@ -144,6 +144,7 @@ struct BlockSnapshot: Codable, Equatable {
     var fontWeight: FontWeight
     var tracking: Double
     var fontFamily: String?
+    var monochromeEmoji: Bool
     var colorEntries: [ColorEntry]
     var adaptiveColors: Bool
     var lightBarColorEntries: [ColorEntry]
@@ -181,6 +182,7 @@ struct BlockSnapshot: Codable, Equatable {
             fontWeight: .bold,
             tracking: 0,
             fontFamily: nil,
+            monochromeEmoji: false,
             colorEntries: [ColorEntry(hex: "#FFFFFF")],
             adaptiveColors: false,
             lightBarColorEntries: [ColorEntry(hex: "#000000")],
@@ -222,6 +224,7 @@ extension BlockSnapshot {
             ?? (legacyBold ? .bold : .regular)
         tracking = (try? c.decode(Double.self, forKey: .tracking)) ?? 0
         fontFamily = try? c.decode(String.self, forKey: .fontFamily)
+        monochromeEmoji = (try? c.decode(Bool.self, forKey: .monochromeEmoji)) ?? false
         colorEntries = (try? c.decode([ColorEntry].self, forKey: .colorEntries))
             ?? [ColorEntry(hex: "#FFFFFF")]
         adaptiveColors = (try? c.decode(Bool.self, forKey: .adaptiveColors)) ?? false
@@ -297,6 +300,7 @@ final class BlockSettings: Identifiable {
     var tracking: Double { didSet { onChange?(.display) } }
     /// 自定义字体族；nil = 系统默认
     var fontFamily: String? { didSet { onChange?(.display) } }
+    var monochromeEmoji: Bool { didSet { onChange?(.display) } }
     /// 每个字符一个颜色，不足时循环使用
     var colorEntries: [ColorEntry] { didSet { onChange?(.display) } }
     /// 自适应菜单栏：开启后按菜单栏深浅自动切换两套颜色
@@ -409,6 +413,7 @@ final class BlockSettings: Identifiable {
         fontFamily = snapshot.fontFamily.flatMap {
             AppSettings.availableFontFamilies.contains($0) ? $0 : nil
         }
+        monochromeEmoji = snapshot.monochromeEmoji
         colorEntries = snapshot.colorEntries.isEmpty
             ? [ColorEntry(hex: "#FFFFFF")]
             : snapshot.colorEntries
@@ -464,6 +469,7 @@ final class BlockSettings: Identifiable {
             fontWeight: fontWeight,
             tracking: tracking,
             fontFamily: fontFamily,
+            monochromeEmoji: monochromeEmoji,
             colorEntries: colorEntries,
             adaptiveColors: adaptiveColors,
             lightBarColorEntries: lightBarColorEntries,
@@ -649,8 +655,17 @@ final class BlockSettings: Identifiable {
         let colors = entries.compactMap { NSColor(hex: $0.hex) }
         var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: colors.first ?? .white]
         if tracking != 0 { attributes[.kern] = NSNumber(value: tracking) }
-        guard colors.count > 1 else { return NSAttributedString(string: value, attributes: attributes) }
+        let title: NSAttributedString
+        if colors.count > 1 {
+            title = applyingColors(colors, to: value, attributes: attributes)
+        } else {
+            title = NSAttributedString(string: value, attributes: attributes)
+        }
+        return monochromeEmoji ? MonochromeEmoji.tint(title) : title
+    }
 
+    private func applyingColors(_ colors: [NSColor], to value: String,
+                                attributes: [NSAttributedString.Key: Any]) -> NSAttributedString {
         let result = NSMutableAttributedString(string: value, attributes: attributes)
         result.beginEditing()
         var offset = 0
@@ -762,7 +777,8 @@ final class AppSettings: ObservableObject {
     /// v2: history 从 [String] 升级为 [HistoryEntry]（文字 + 前后缀 + 收藏），新增 historyLimit。
     /// v3: 新增 fontWeight（9 档）与 tracking（字距），bold 保留用于旧版本兼容。
     /// v4: 新增 dateLanguage，可独立于界面语言选择日期语言。
-    static let dataVersion = 4
+    /// v5: 新增 monochromeEmoji，每块可独立选择 Emoji 样式。
+    static let dataVersion = 5
 
     private var pendingSave: Task<Void, Never>?
 
@@ -967,6 +983,7 @@ final class AppSettings: ObservableObject {
             fontWeight: legacyBold ? .bold : .regular,
             tracking: 0,
             fontFamily: family,
+            monochromeEmoji: false,
             colorEntries: colors,
             adaptiveColors: d.object(forKey: "adaptiveColors") as? Bool ?? false,
             lightBarColorEntries: loadEntries("lightBarColorEntries",
@@ -1073,6 +1090,7 @@ final class AppSettings: ObservableObject {
         // v1 -> v2：历史项由字符串升级为对象；BlockSnapshot 同时接受两种格式。
         // v2 -> v3：新增 fontWeight/tracking；缺失时由旧 bold 推导，tracking 默认 0。
         // v3 -> v4：新增 dateLanguage；缺失时默认跟随系统偏好语言。
+        // v4 -> v5：新增 monochromeEmoji；缺失时保留彩色显示。
         // 未来新增字段时，在此按 schemaVersion 做必要迁移。
         // BlockSnapshot 对缺失字段使用默认值、对未知字段自动忽略，因此大多数升级无需额外迁移。
 

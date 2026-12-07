@@ -42,6 +42,7 @@
 - **Dynamic date & time** — per block, live-updating date/time using Unicode TR35 patterns (e.g. `MM-dd[EEE]HH:mm`), with an independent date language (System / Chinese / English), quick patterns, and a screenshot-style preset
 - **Open Calendar on click** — optional per block: left-click opens Calendar; right-click then opens the app menu
 - **Adaptive colors** — maintain separate palettes for light/dark menu bars; colors switch automatically as the menu bar appearance changes (with a reset-to-default button)
+- **Monochrome emoji** — optional per block: emoji follow that block's text palette while other blocks keep full color
 - **Text presets** — one-click templates like "Aloha!", "Do not disturb", "Coffee"
 - **Text rotation** — group multiple texts and rotate through them every 30s / 1m / 5m / 1h, sequentially or randomly; pause, resume, or skip to the next item from the menu
 - **History** — configurable retention (1–100), pinned favorites, search, and one-click apply that restores the saved prefix/suffix; the current text stays out of the list and each entry can be deleted individually
@@ -75,6 +76,7 @@ Or open `SwiftQuote.xcodeproj` in Xcode and run (the project is generated from `
 - **Right-click** a menu bar block to edit it in place (`⏎` to apply, `Esc` to cancel); that block's recent history is shown below the field — click an entry to apply it, or use the × button to delete it
 - **⌘-drag** menu bar blocks to rearrange them; positions are saved per block
 - **Dynamic date/time** is configured per block under **Content → Display → Date & Time**. The pattern follows [Unicode TR35](https://unicode.org/reports/tr35/tr35-dates.html#Date_Format_Patterns). Date language can be chosen independently (System / Chinese / English) from the app UI language; the time zone follows the system. `E`/`EEE` gives the abbreviated weekday (周二/Tue), `EEEE` gives the full name. For example `MM-dd[EEE]HH:mm` with suffix ` ` gives the clock-style item; choose from **Common Formats** to apply a preset
+- **Monochrome emoji** is a per-block option under **Style → Colors**. It tints emoji with that block's palette while the stored text and other blocks stay unchanged
 - **Left-click Opens Calendar** can be enabled per block (also available from the menu). When enabled, left-click opens Calendar and right-click opens the app menu; turn it off to restore left-click menu / right-click edit
 - **Backup & Restore** has its own page in the settings sidebar. Exported JSON carries a data version and all blocks; importing replaces current settings. Missing fields use defaults, unknown fields are ignored, and unrecognized blocks are dropped individually. Import restores Launch at Login when available; Reset restores defaults but leaves the system Launch at Login state unchanged
 - **Left-click** for the menu: Input…, Settings…, track history toggle, launch-at-login toggle, recent history (up to 5), rotation controls when enabled (Next / Pause), About (with version), Restart, Quit

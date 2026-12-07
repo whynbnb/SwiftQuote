@@ -197,6 +197,10 @@ struct L {
     var apply: String       { t("应用", "Apply") }
 
     // MARK: 颜色设置
+    var monochromeEmoji: String { t("单色 Emoji", "Monochrome Emoji") }
+    var monochromeEmojiHint: String {
+        t("让此块的 Emoji 跟随文字配色。", "Use this block’s text colors for emoji.")
+    }
     var addColor: String { t("添加颜色", "Add Color") }
     var deleteColor: String { t("移除颜色", "Remove Color") }
     var adaptiveColors: String { t("根据菜单栏深浅切换配色", "Match Menu Bar Appearance") }

@@ -12,6 +12,7 @@
 		0D3D21E327AC67EAFF0885ED /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10D02F3E6B7332F198DDC76 /* SettingsWindowController.swift */; };
 		2678AA0B08606D7F13C896FE /* L.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA133459A66835D11F854DC6 /* L.swift */; };
 		4F4CF7B4B6125C548BEAC5B0 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11CD0E0E37B518BFE74F7C7 /* SettingsView.swift */; };
+		5606D1179F8CA6C5BDBED7AC /* MonochromeEmoji.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16ABE3AF6E50324A165DFB85 /* MonochromeEmoji.swift */; };
 		56BEF5929F12EB2251FE9F62 /* BlockStyleSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B830D70028C8283C1A11670 /* BlockStyleSettingsView.swift */; };
 		6357F139034AFAE14B31D705 /* SingleInstance.swift in Sources */ = {isa = PBXBuildFile; fileRef = C15D8314313C40C4A47725C9 /* SingleInstance.swift */; };
 		66BA487CA7396E47A7C5934A /* RotationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7E5D6DB6664439EA44988B /* RotationController.swift */; };
@@ -28,6 +29,7 @@
 /* Begin PBXFileReference section */
 		0B830D70028C8283C1A11670 /* BlockStyleSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockStyleSettingsView.swift; sourceTree = "<group>"; };
 		1512CB78B1447FA23BF97C3E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		16ABE3AF6E50324A165DFB85 /* MonochromeEmoji.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonochromeEmoji.swift; sourceTree = "<group>"; };
 		3042AFFA9BEDC5FF28D2382B /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
 		33899B3AC4CD1995F4F8B5E2 /* NoAutofillTextField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoAutofillTextField.swift; sourceTree = "<group>"; };
 		98DA6CC704DB22F1B5B50CB9 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
@@ -82,6 +84,7 @@
 				D3EC298DCB72CC3BF92091CF /* InputPanel.swift */,
 				BA133459A66835D11F854DC6 /* L.swift */,
 				98DA6CC704DB22F1B5B50CB9 /* main.swift */,
+				16ABE3AF6E50324A165DFB85 /* MonochromeEmoji.swift */,
 				33899B3AC4CD1995F4F8B5E2 /* NoAutofillTextField.swift */,
 				AB7E5D6DB6664439EA44988B /* RotationController.swift */,
 				F11CD0E0E37B518BFE74F7C7 /* SettingsView.swift */,
@@ -169,6 +172,7 @@
 				56BEF5929F12EB2251FE9F62 /* BlockStyleSettingsView.swift in Sources */,
 				9316A51B2181C89DA7C552E9 /* InputPanel.swift in Sources */,
 				2678AA0B08606D7F13C896FE /* L.swift in Sources */,
+				5606D1179F8CA6C5BDBED7AC /* MonochromeEmoji.swift in Sources */,
 				7FF15E88E35DE5914CEB3FD7 /* NoAutofillTextField.swift in Sources */,
 				66BA487CA7396E47A7C5934A /* RotationController.swift in Sources */,
 				4F4CF7B4B6125C548BEAC5B0 /* SettingsView.swift in Sources */,
